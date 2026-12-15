@@ -116,6 +116,12 @@ func NewRepository[T any](c Config[T]) (*Repository[T], error) {
 	if c.DB == nil || c.Scan == nil || c.Tenant <= 0 || !identifier.MatchString(c.Table) || len(c.Columns) == 0 {
 		return nil, ErrInvalid
 	}
+	if ptr, ok := c.DB.(*SQL); ok {
+		if ptr == nil {
+			return nil, ErrInvalid
+		}
+		c.DB = *ptr
+	}
 	if s, ok := c.DB.(SQL); ok && s.Tx != nil && c.Publish != nil && s.Schedule == nil {
 		return nil, ErrUnsupported
 	}

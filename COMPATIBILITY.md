@@ -1,6 +1,6 @@
 # Compatibility and phase-zero findings
 
-Target Go 1.27.0+, module go.laravel.com v0.3.0 (MIT), [source at dd3169b](https://github.com/laravel/go-framework/tree/dd3169b0f6b76af4b5de96b4a7ca2f7c3ba928a8).
+Target Go 1.27.5+, module go.laravel.com v0.3.0 (MIT), [source at dd3169b](https://github.com/laravel/go-framework/tree/dd3169b0f6b76af4b5de96b4a7ca2f7c3ba928a8).
 The repository was empty at inspection. The adapter is experimental. No compatibility claim for other framework tags.
 
 Before implementation a standalone application opened Laravel SQLite, created users and ran model.Query[User]().WhereNull("deleted_at").Get(ctx). The checked-in Laravel example additionally demonstrates native access to deleted rows and nullable timestamp mapping.

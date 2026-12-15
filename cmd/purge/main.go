@@ -12,7 +12,9 @@ import (
 	"go.laravel.com/db/sqlite"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -39,6 +41,9 @@ func run() error {
 		return sd.ErrDenied
 	}
 	path := os.Getenv("RETENTION_FILE")
+	if !filepath.IsAbs(path) || strings.ContainsAny(path, "?#") {
+		return sd.ErrInvalid
+	}
 	info, e := os.Stat(path)
 	if e != nil {
 		return e

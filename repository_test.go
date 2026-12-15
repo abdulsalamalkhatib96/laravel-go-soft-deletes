@@ -288,3 +288,105 @@ func BenchmarkRead(b *testing.B) {
 		}
 	})
 }
+
+func TestHoldRaceAndPolicy(t *testing.T) {
+	ctx, c := setup(t, "sqlite::memory:")
+	old := time.Now().UTC().Add(-72 * time.Hour)
+	c.Clock = func() time.Time { return old }
+	_, e := repo(t, c).SoftDelete(ctx, 1)
+	must(t, e)
+	c.Clock = time.Now
+	p := sd.Retention{Permit: sd.PurgePermit{Subject: "admin"}, Before: old.Add(time.Hour), Limit: 1, Batch: 1, Execute: true, Held: func(context.Context, int64, int64) (bool, error) { return false, nil }, Audit: func(_ context.Context, a sd.Audit) error {
+		if a.Outcome == "attempt" {
+			_, e := db.Exec(ctx, "UPDATE items SET held=true WHERE id=1")
+			return e
+		}
+		return nil
+	}}
+	r := repo(t, c)
+	out, e := r.Purge(ctx, p)
+	must(t, e)
+	want(t, out.Deleted, 0)
+	p.Permit.Subject = "guest"
+	_, e = r.Purge(ctx, p)
+	if !errors.Is(e, sd.ErrDenied) {
+		t.Fatal(e)
+	}
+	p.Batch = 0
+	_, e = r.Purge(ctx, p)
+	want(t, e, sd.ErrInvalid)
+	_, e = r.Query().Update(ctx, "held", false, 1)
+	want(t, e, sd.ErrInvalid)
+}
+func TestSQLAndPublishFailure(t *testing.T) {
+	ctx, c := setup(t, "sqlite::memory:")
+	pool := db.From(ctx).Pool()
+	c.DB = sd.SQL{Pool: pool, Driver: sd.SQLite}
+	c.Publish = func(context.Context, sd.Event) error { return errors.New("offline") }
+	r := repo(t, c)
+	res, e := r.SoftDelete(ctx, 1)
+	if !errors.Is(e, sd.ErrEvent) || res.Status != sd.Applied {
+		t.Fatal(res, e)
+	}
+	row, e := r.Query().OnlyTrashed().First(ctx)
+	must(t, e)
+	want(t, row.ID, int64(1))
+	tx, e := pool.BeginTx(ctx, nil)
+	must(t, e)
+	defer tx.Rollback()
+	c.DB = &sd.SQL{Tx: tx, Driver: sd.SQLite}
+	_, e = sd.NewRepository(c)
+	want(t, e, sd.ErrUnsupported)
+	c.Publish = nil
+	_, e = repo(t, c).Restore(ctx, 1)
+	must(t, e)
+	must(t, tx.Rollback())
+	ok, e := r.Query().OnlyTrashed().Exists(ctx)
+	must(t, e)
+	want(t, ok, true)
+}
+func TestNativeBypassAndExplain(t *testing.T) {
+	ctx, c := setup(t, "sqlite::memory:")
+	r := repo(t, c)
+	_, e := r.SoftDelete(ctx, 1)
+	must(t, e)
+	native, e := model.Query[Item]().Where("id", "=", 1).First(ctx)
+	must(t, e)
+	if native.DeletedAt == nil {
+		t.Fatal("expected native bypass")
+	}
+	d := db.From(ctx)
+	_, e = d.Exec(ctx, "WITH RECURSIVE n(i) AS (SELECT 100 UNION ALL SELECT i+1 FROM n WHERE i<10100) INSERT INTO items(id,tenant_id,parent_id,email,held,visible) SELECT i,i%100,10,'item'||i,false,true FROM n")
+	must(t, e)
+	_, e = d.Exec(ctx, "ANALYZE")
+	must(t, e)
+	rows, e := d.QueryContext(ctx, "EXPLAIN QUERY PLAN SELECT id FROM items WHERE tenant_id=? AND deleted_at IS NULL AND id>? ORDER BY id LIMIT 20", 7, 0)
+	must(t, e)
+	defer rows.Close()
+	if !rows.Next() {
+		t.Fatal(rows.Err())
+	}
+	var a, b, x int
+	var plan string
+	must(t, rows.Scan(&a, &b, &x, &plan))
+	t.Log(plan)
+}
+func FuzzIdentifier(f *testing.F) {
+	f.Add("users")
+	f.Add("users WHERE 1=1")
+	f.Add("a\x00b")
+	f.Fuzz(func(t *testing.T, name string) {
+		_, err := sd.NewRepository(sd.Config[int]{Table: name, DB: sd.SQL{}, Tenant: 1, Columns: []string{"id", "tenant_id", "deleted_at"}, Scan: func(sd.Scanner) (int, error) { return 0, nil }})
+		if err != nil {
+			return
+		}
+		if len(name) < 1 || len(name) > 63 {
+			t.Fatal("bad length")
+		}
+		for i, r := range name {
+			if !(r == '_' || r >= 'a' && r <= 'z' || i > 0 && r >= '0' && r <= '9') {
+				t.Fatal("bad identifier")
+			}
+		}
+	})
+}

@@ -8,16 +8,17 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        go: ['1.27.0', '1.27.x']
+        go: ['1.27.5', '1.27.x']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v6.0.2
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5.5.0
+      - uses: actions/setup-go@v6.3.0
         with:
           go-version: ${{ matrix.go }}
+          check-latest: true
       - run: test -z "$(gofmt -l .)"
       - run: go mod tidy -diff
       - run: go vet ./...
@@ -26,7 +27,7 @@ jobs:
       - run: go run ./examples/basic
       - run: go run ./examples/laravel
       - run: go run ./cmd/scopecheck ./examples/basic
-      - if: matrix.os == 'ubuntu-latest' && matrix.go == '1.27.x'
+      - if: matrix.os == 'ubuntu-latest' && matrix.go == '1.27.5'
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   integration:
     runs-on: ubuntu-latest
@@ -48,14 +49,34 @@ jobs:
         ports: ['3306:3306']
         options: --health-cmd "mysqladmin ping -h localhost" --health-interval 5s --health-timeout 5s --health-retries 30
     steps:
-      - uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v6.0.2
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5.5.0
+      - uses: actions/setup-go@v6.3.0
         with:
           go-version: '1.27.x'
+          check-latest: true
       - run: go test -race -count=1 -v -run '^TestServices$' .
         env:
           REQUIRE_SQL: '1'
           POSTGRES_URL: 'postgres://postgres@127.0.0.1:5432/lifecycle?sslmode=disable'
           MYSQL_URL: 'mysql://root@127.0.0.1:3306/lifecycle'
+  consumer:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-go@v6.3.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Resolve public commit in a clean consumer
+        env:
+          GOPROXY: direct
+        run: |
+          go mod init example.org/consumer
+          go get github.com/abdulsalamalkhatib96/laravel-go-soft-deletes@"$GITHUB_SHA"
+          echo 'package consumer' > consumer.go
+          echo 'import sd "github.com/abdulsalamalkhatib96/laravel-go-soft-deletes"' >> consumer.go
+          echo 'var _ = sd.ActiveOnly' >> consumer.go
+          go test ./...

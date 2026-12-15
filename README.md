@@ -14,7 +14,7 @@ go run ./examples/laravel
 go test ./...
 ```
 
-Both examples create disposable SQLite databases. For a consumer, use `go get github.com/abdulsalamalkhatib96/laravel-go-soft-deletes@<reviewed-commit>` with a commit SHA from main. Pin the resulting pseudo-version. No release tag is required. The proposed MIT license awaits owner approval.
+Both examples create disposable SQLite databases. For a consumer, use `go get github.com/abdulsalamalkhatib96/laravel-go-soft-deletes@<reviewed-commit>` with a commit SHA from main. Pin the resulting pseudo-version. No release tag is required. See LICENSE for MIT terms.
 
 ## Read and change rows
 
@@ -54,3 +54,7 @@ A repeated transition or invisible ID yields NoChange. Driver failures return er
 - [Troubleshooting](docs/troubleshooting.md)
 - [Verification and contributions](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
+
+### Route lookups and batch loading
+
+Use `repo.Query().Find(ctx, id)` in a route resolver. Map `sql.ErrNoRows` to 404, including hidden and cross-tenant IDs. Use `repo.Query().FindMany(ctx, ids...)` for a bounded single-query preload of known primary keys, and `Related` for foreign keys. Supply a tenant from the authenticated principal. Neither method installs a global ORM hook.

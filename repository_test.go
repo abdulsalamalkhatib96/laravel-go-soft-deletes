@@ -390,3 +390,29 @@ func FuzzIdentifier(f *testing.F) {
 		}
 	})
 }
+
+func TestScopedKeyResolution(t *testing.T) {
+	ctx, c := setup(t, "sqlite::memory:")
+	r := repo(t, c)
+	q := r.Query()
+	_, err := r.SoftDelete(ctx, 1)
+	must(t, err)
+	for _, id := range []int64{1, 3, 4, 5, 99} {
+		if _, err := q.Find(ctx, id); !errors.Is(err, sql.ErrNoRows) {
+			t.Fatalf("id %d: %v", id, err)
+		}
+	}
+	row, err := q.OnlyTrashed().Find(ctx, 1)
+	must(t, err)
+	want(t, row.ID, int64(1))
+	rows, err := q.WithTrashed().FindMany(ctx, 2, 2, 3, 1, 4, 5)
+	must(t, err)
+	want(t, len(rows), 2)
+	want(t, rows[0].ID, int64(1))
+	want(t, rows[1].ID, int64(2))
+	for _, ids := range [][]int64{nil, {0}, {-1, 2}, make([]int64, sd.MaxBatch+1)} {
+		if _, err := q.FindMany(ctx, ids...); !errors.Is(err, sd.ErrInvalid) {
+			t.Fatal(err)
+		}
+	}
+}

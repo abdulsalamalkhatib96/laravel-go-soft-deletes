@@ -209,3 +209,15 @@ func (q Query[T]) Related(ctx context.Context, key string, ids []int64) ([]T, er
 	}
 	return q.AnyOf(items...).Get(ctx)
 }
+
+// Find resolves one key with all current tenant, scope and deletion predicates.
+// An inaccessible row and an absent row both return sql.ErrNoRows.
+func (q Query[T]) Find(ctx context.Context, id int64) (T, error) {
+	return q.bounded([]int64{id}).First(ctx)
+}
+
+// FindMany loads a bounded set of keys in one scoped query. Repeated keys
+// return one row. Ordering follows OrderBy, with the key as tie-breaker.
+func (q Query[T]) FindMany(ctx context.Context, ids ...int64) ([]T, error) {
+	return q.bounded(ids).Get(ctx)
+}

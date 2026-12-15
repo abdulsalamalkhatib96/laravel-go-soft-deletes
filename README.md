@@ -2,7 +2,7 @@
 
 Typed, tenant-scoped soft deletion for SQL applications. The core uses database/sql. The experimental [Laravel Go adapter](laravel/backend.go) resolves the current transaction from context at each call.
 
-**Unreleased.** Go 1.27.5+, go.laravel.com v0.3.0. [CI](https://github.com/abdulsalamalkhatib96/laravel-go-soft-deletes/actions/workflows/ci.yml) · [Coverage boundaries](COMPATIBILITY.md) · [Security](SECURITY.md)
+**v1.0.0 core.** Go 1.27.5+, go.laravel.com v0.3.0. [CI](https://github.com/abdulsalamalkhatib96/laravel-go-soft-deletes/actions/workflows/ci.yml) · [Coverage boundaries](COMPATIBILITY.md) · [Security](SECURITY.md)
 
 ## Try it
 
@@ -14,7 +14,7 @@ go run ./examples/laravel
 go test ./...
 ```
 
-Both examples create disposable SQLite databases. For a consumer, use `go get github.com/abdulsalamalkhatib96/laravel-go-soft-deletes@<reviewed-commit>` with a commit SHA from main. Pin the resulting pseudo-version. No release tag is required. See LICENSE for MIT terms.
+Both examples create disposable SQLite databases. For a consumer, use `go get github.com/abdulsalamalkhatib96/laravel-go-soft-deletes@v1.0.0`. See LICENSE for MIT terms.
 
 ## Read and change rows
 

@@ -80,3 +80,52 @@ jobs:
           echo 'import sd "github.com/abdulsalamalkhatib96/laravel-go-soft-deletes"' >> consumer.go
           echo 'var _ = sd.ActiveOnly' >> consumer.go
           go test ./...
+
+  publish-core-v1:
+    name: Publish verified v1.0.0 core
+    needs: [checks, integration, consumer]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.event.before == 'ce15f56a42a66131c2315a917203c8a1f46ff9c3' &&
+      github.event.head_commit.message == 'release: approve v1.0.0 core after all checks'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Resolve exact revision in a fresh external module
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d)"
+          go mod init example.org/review
+          go get "github.com/$GITHUB_REPOSITORY@$GITHUB_SHA"
+          go mod verify
+          echo 'package review' > review.go
+          echo "import _ \"github.com/$GITHUB_REPOSITORY\"" >> review.go
+          go test ./...
+      - name: Publish only at the verified main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/docs/release-v1.0.0.md?ref=$GITHUB_SHA" > notes.md
+          test -s notes.md
+          if ! gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            existing="$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" refs/tags/v1.0.0)"
+            test -z "$existing"
+            gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'v1.0.0 — Scoped SQL soft deletion' --notes-file notes.md
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v1.0.0" --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Verify published module
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d)"
+          go mod init example.org/consumer
+          go get "github.com/$GITHUB_REPOSITORY@v1.0.0"
+          go mod verify
+          test "$(go list -m -f '{{.Version}}' "github.com/$GITHUB_REPOSITORY")" = v1.0.0

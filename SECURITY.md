@@ -8,4 +8,4 @@ Report suspected vulnerabilities privately through GitHub private vulnerability 
 - Never trust PurgePermit.Subject without verification. Deny unknown actions. Keep hold flags protected from ordinary writes. Physical deletion can trigger foreign-key cascades outside this package.
 - Guard native queries separately. Review route bindings, background jobs, eager loading and relations. The optional AST check can miss wrappers and indirect calls.
 - Do not expose raw driver errors, audit output or unique constraint details to clients. Preserve backups and test disaster recovery. Soft deletion neither erases personal information nor guarantees retention.
-- Use Go 1.27.5 or a later patched version. No stable release or independent security audit has been issued.
+- Use Go 1.27.5 or a later patched version. No independent security audit has been issued.

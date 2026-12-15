@@ -1,0 +1,61 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        go: ['1.27.0', '1.27.x']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5.5.0
+        with:
+          go-version: ${{ matrix.go }}
+      - run: test -z "$(gofmt -l .)"
+      - run: go mod tidy -diff
+      - run: go vet ./...
+      - run: go test -coverpkg=./... -coverprofile=coverage.out ./...
+      - run: go test -race ./...
+      - run: go run ./examples/basic
+      - run: go run ./examples/laravel
+      - run: go run ./cmd/scopecheck ./examples/basic
+      - if: matrix.os == 'ubuntu-latest' && matrix.go == '1.27.x'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: lifecycle
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: lifecycle
+          MYSQL_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h localhost" --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5.5.0
+        with:
+          go-version: '1.27.x'
+      - run: go test -race -count=1 -v -run '^TestServices$' .
+        env:
+          REQUIRE_SQL: '1'
+          POSTGRES_URL: 'postgres://postgres@127.0.0.1:5432/lifecycle?sslmode=disable'
+          MYSQL_URL: 'mysql://root@127.0.0.1:3306/lifecycle'

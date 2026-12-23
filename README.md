@@ -1,4 +1,14 @@
-# laravel-go-soft-deletes
+# ![Laravel Go Soft Deletes • Tenant-scoped SQL records](https://raw.githubusercontent.com/abdulsalamalkhatib96/abdulsalamalkhatib96/main/banners/soft-deletes.png)
+
+[![Tagged v1.0.0](https://img.shields.io/badge/tag-v1.0.0-096879?style=flat-square)](https://github.com/abdulsalamalkhatib96/laravel-go-soft-deletes/tree/v1.0.0)
+[![CI on main](https://github.com/abdulsalamalkhatib96/laravel-go-soft-deletes/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/abdulsalamalkhatib96/laravel-go-soft-deletes/actions/workflows/ci.yml)
+[![License MIT](https://img.shields.io/badge/license-MIT-14324c?style=flat-square)](LICENSE)
+
+[Example](#read-and-change-rows) · [All 14 packages](https://github.com/abdulsalamalkhatib96/abdulsalamalkhatib96/blob/main/PACKAGES.md) · [Releases](https://github.com/abdulsalamalkhatib96/laravel-go-soft-deletes/releases) · [Issues](https://github.com/abdulsalamalkhatib96/laravel-go-soft-deletes/issues)
+
+| Tagged version | Go module | Laravel Go target | Status |
+| --- | --- | --- | --- |
+| [v1.0.0](https://github.com/abdulsalamalkhatib96/laravel-go-soft-deletes/tree/v1.0.0) | 1.27.5+ | v0.3.0 | Stable core · experimental adapter |
 
 Typed, tenant-scoped soft deletion for SQL applications. The core uses database/sql. The experimental [Laravel Go adapter](laravel/backend.go) resolves the current transaction from context at each call.
 
